@@ -35,4 +35,4 @@ AI 應用規劃師_初等考古題_網站練習（IPAS 刷題系統）
 
 ## youtube影片說明位置
 
-（待補：回家後貼上 YouTube 網址）
+https://youtu.be/YGRL0nlq930
