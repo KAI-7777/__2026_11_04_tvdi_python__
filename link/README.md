@@ -71,3 +71,10 @@ https://www.youtube.com/watch?v=B06nxFBVhwc
 https://www.youtube.com/watch?v=IDkDUAJjaLo
 
 ---
+
+## 2026_12_17_上午
+https://www.youtube.com/watch?v=K9CEaayavgc
+
+## 2026_12_17_下午
+
+---
