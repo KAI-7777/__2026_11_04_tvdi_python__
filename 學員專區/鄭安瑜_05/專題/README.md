@@ -1,13 +1,15 @@
- ### 專題名稱：收容所動物領養與長期滯留分析預測 
-- 本專題以收容所動物「入所當下」的 9 項特徵，建立 `Adopted`（是否被領養）與 `Long_Stay`（是否長期滯留）雙目標分類模型。
+- ## 專題名稱：收容所動物領養與長期滯留分析預測 
 
- #### 使用資料：Pet_Adoption_Cleaned_Test.csv
+- #### 使用資料：Pet_Adoption_Cleaned_Test.csv
 
  #### 資料來源：[奧斯汀動物中心的官方資料](https://data.austintexas.gov/Health-and-Community-Services/Austin-Animal-Center-Intakes-10-01-2013-to-05-05-2/wter-evkm/about_data)
 
+ 
 ---
 
-#### 1. 重點摘要
+## 1. 摘要
+
+本專題以收容所動物「入所當下」的特徵，建立 `Adopted`（是否被領養）與 `Long_Stay`（是否長期滯留）雙目標分類模型。
 
 | 項目 | 內容 |
 |---|---|
@@ -23,97 +25,8 @@
 | 執行環境 | Python 3.12、Scikit-learn 1.9.1、Pandas 3.1.2、Streamlit |
 
 ---
-
-#### 2. 資料集與資料契約
-
-### 2.1 資料欄位
-
-資料檔為 `Pet_Adoption_Cleaned_Test.csv`，共 13 欄：
-
-| 類別 | 欄位 | 說明 |
-|---|---|---|
-| 識別欄位 | `animal_id` | 動物唯一識別碼，僅用於群組切分 |
-| 事後結果 | `Days_in_Shelter` | 在收容所天數，屬於事後資訊，禁止作為特徵 |
-| 目標變數 | `Adopted`、`Long_Stay` | 二元分類標籤 |
-| 數值特徵 | `age_intake_years`、`intake_month`、`intake_weekday` | 入所年齡、月份、星期 |
-| 類別特徵 | `animal_type`、`intake_type`、`sex_upon_intake`、`intake_condition`、`breed`、`color` | 動物與入所屬性 |
-
-### 2.2 資料品質檢查
-
-- 資料維度：**154,111 筆 × 13 欄位**
-- 不重複 `animal_id`：**138,601 隻**，代表部分動物有多次入所紀錄
-- 缺失值總數：**0**
-- 高基數類別：`breed` 約 142 種、`color` 約 88 種，需選擇合適的編碼方式
-
-### 2.3 防範資料洩漏（Data Leakage）
-
-1. **排除 `Days_in_Shelter`**：此欄位是動物停留後的結果，若納入特徵會直接洩漏目標資訊。
-2. **排除 `animal_id`**：僅作為群組切分依據，不進入模型。
-3. **群組切分**：同一隻動物的所有入所紀錄只能出現在訓練集或測試集其中一邊。
-4. **前處理封裝於 Pipeline**：避免在切分前對全資料進行編碼或縮放而產生資訊滲漏。
-
----
-
-## 3. 探索性資料分析（EDA）
-
-### 3.1 目標變數分佈
-
-由訓練/測試集正樣本率可推得整體分佈：
-
-| 目標 | 正樣本率（約） |
-|---|---|
-| `Adopted` | 54.2% |
-| `Long_Stay` | 21.5% |
-
-`Long_Stay` 呈現明顯類別不平衡（正樣本僅約兩成），因此後續評估除 Accuracy 外，更重視 ROC-AUC、PR-AUC、Recall 與 F1。
-
-### 3.2 兩目標交叉分析
-
-`Adopted` × `Long_Stay` 全體佔比（%）：
-
-| Adopted \ Long_Stay | 0 | 1 |
-|---|---|---|
-| 0 | 42.86 | 2.96 |
-| 1 | 35.65 | 18.53 |
-
-觀察：
-
-- 約 **35.65%** 的紀錄為「被領養且非長期滯留」，是收容所最理想的結果。
-- 約 **18.53%** 為「被領養但仍屬長期滯留」，代表即使成功送養，等待時間仍偏長，是推廣與媒合可改善的區塊。
-- 約 **2.96%** 為「未被領養且非長期滯留」，可能與原主領回、轉出、野放等其他出所途徑有關。
-- 兩個目標並非完全互斥，因此以雙模型分別預測有其業務意義。
-
-### 3.3 關鍵特徵關聯分析
-
-EDA 另外繪製以下視覺化：
-
-1. 各 `animal_type` 的領養率與長期滯留率。
-2. 各 `intake_type` 的領養率與長期滯留率。
-3. 各 `sex_upon_intake` 的領養率與長期滯留率。
-4. 入所年齡分箱（`<=0.5 歲`、`0.5~1 歲`、`1~3 歲`、`3~7 歲`、`>7 歲`）的領養率與長期滯留率。
-
-這些圖表用於確認類別特徵與目標之間存在可分離的訊號，並作為後續特徵重要性與業務解釋的基礎。
-
----
-
-## 4. MLOps 流程設計
-
-本專題依標準 MLOps 流程執行：
-
-| 階段 | 內容 |
-|---|---|
-| 1. 環境與資料契約 | 固定 `RANDOM_STATE = 42`、確認 Schema、排除洩漏欄位 |
-| 2. EDA | 檢視目標分佈、類別不平衡與特徵關聯 |
-| 3. 群組切分與前處理 | `GroupShuffleSplit` + Scikit-learn `Pipeline` |
-| 4. 模型比較、調校與閾值設定 | 以訓練集 `GroupKFold` CV ROC-AUC 選出最佳樹狀模型，再以相同切分進行 `RandomizedSearchCV`；`Adopted` 採預設 0.5，`Long_Stay` 以 OOF 機率在 `[0.4, 0.6]` 內最大化 F1 |
-| 5. 評估與可解釋性 | 各目標分類閾值下的 ROC-AUC、PR-AUC、F1、混淆矩陣、Permutation Importance |
-| 6. 匯出與推論驗證 | `.joblib`、`.json` 中繼資料、端到端推論測試 |
-
----
-
-## 5. 資料切分與前處理
-
-### 5.1 群組切分
+ 
+## 2.資料切分與前處理
 
 使用 `GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)`，以 `animal_id` 為群組：
 
@@ -133,30 +46,14 @@ EDA 另外繪製以下視覺化：
 
 兩邊比例接近，切分具代表性。
 
-### 5.2 前處理管線
-
-依樹狀模型設計 `ColumnTransformer`：
-
-| 模型家族 | 數值特徵 | 類別特徵 |
-|---|---|---|
-| 樹狀模型 | `SimpleImputer(median)` | `SimpleImputer(most_frequent)` → `OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)` |
-
-設計理由：
-
-- 樹狀模型不需要特徵縮放，使用 OrdinalEncoder 可有效處理高基數的 `breed`、`color`，並降低維度爆炸。
-- `handle_unknown` 機制確保部署時遇到未見類別仍可穩定推論。
-- 所有前處理皆封裝於 `Pipeline`，僅以訓練集 `fit`，避免測試集資訊滲漏。
-
 ---
 
-## 6. 多模型比較
+## 3. 基準模型測試集表現
 
 對兩個目標分別訓練兩個基準模型，皆使用 `class_weight='balanced'` 處理不平衡：
 
 1. `DecisionTreeClassifier`
 2. `RandomForestClassifier`
-
-### 6.1 基準模型測試集表現
 
 | Target | Model | ROC-AUC | PR-AUC | F1 | Accuracy | Precision | Recall |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -165,36 +62,21 @@ EDA 另外繪製以下視覺化：
 | Long_Stay | DecisionTree | 0.7683 | 0.4823 | 0.5016 | 0.7117 | 0.3969 | 0.6812 |
 | Long_Stay | RandomForest | **0.7895** | **0.5337** | **0.5180** | **0.7296** | **0.4174** | 0.6826 |
 
-### 6.2 觀察
-
-- **`Adopted`**：RandomForest 在 ROC-AUC、PR-AUC、F1、Accuracy、Precision 均優於 DecisionTree，顯示集成學習能有效降低單一樹狀模型的變異。
-- **`Long_Stay`**：RandomForest 同樣領先 DecisionTree（ROC-AUC 0.7895 vs. 0.7683），因此兩個目標皆以 RandomForest 作為後續調校對象。
-- 以訓練集 `GroupKFold` CV 來看，`Adopted` 的 DecisionTree / RandomForest ROC-AUC 為 0.7465 / 0.7665，`Long_Stay` 為 0.7638 / 0.7881，與測試集結論一致。
-- `Long_Stay` 的 Precision 明顯偏低（預設閾值下約 0.42），主因是正樣本僅約 21%，模型在預設閾值 0.5 下容易產生偽陽性。
 
 ---
 
-## 7. 超參數調校
+## 4. 超參數調校
 
 對每個目標以**訓練集** `GroupKFold(n_splits=3, group=animal_id)` 的 CV ROC-AUC 選出最佳模型家族（皆為 RandomForest），再以相同切分進行 `RandomizedSearchCV`（`n_iter=8`、scoring=`roc_auc`）。模型選擇與調校皆不使用測試集，避免測試資訊洩漏。
 
-### 7.1 調校結果
+### 4.1 調校結果
 
 | Target | 模型 | CV Best ROC-AUC | 最佳參數 | 測試集 ROC-AUC | PR-AUC | F1@0.5 | Accuracy@0.5 |
 |---|---|---:|---|---:|---:|---:|---:|
 | Adopted | RandomForest | 0.7747 | `n_estimators=200`、`max_depth=22`、`min_samples_leaf=5` | 0.7726 | 0.7842 | 0.7398 | 0.7055 |
 | Long_Stay | RandomForest | 0.7919 | `n_estimators=200`、`max_depth=22`、`min_samples_leaf=5` | 0.7938 | 0.5475 | 0.5221 | 0.7379 |
 
-> 上表 F1 / Accuracy 為預設閾值 0.5 的結果，分類閾值設定後的表現見 7.3。
-
-### 7.2 調校分析
-
-- **`Adopted`**：GroupKFold CV 由基準 RandomForest 的 0.7665 提升至 0.7747，Test ROC-AUC 也由 0.7660 提升至 0.7726，調校帶來穩定增益。
-- **`Long_Stay`**：GroupKFold CV 由 0.7881 提升至 0.7919，Test ROC-AUC 由 0.7895 提升至 0.7938，PR-AUC 由 0.5337 提升至 0.5475。
-- 兩個目標的最佳參數皆為較深的樹（`max_depth=22`）搭配較小的葉節點（`min_samples_leaf=5`），這也是模型檔案變大的主因。
-- CV 與測試集方向一致，顯示以 GroupKFold 選模型與調參後，CV 分數更具參考性。
-
-### 7.3 分類閾值設定
+### 4.2 分類閾值設定
 
 `Adopted` 原始資料正樣本率約 54%，類別接近平衡、無明顯類別不平衡問題，因此直接採用預設分類閾值 **0.5**，不另行調整。`Long_Stay` 因類別相對不平衡，以訓練集 `GroupKFold(n_splits=3, group=animal_id)` 的 Out-of-Fold (OOF) 預測機率繪製 Precision-Recall 曲線，在 **`[0.4, 0.6]`** 區間內選擇 F1-Score 最大的機率作為分類閾值。此處沿用與 `RandomizedSearchCV` 完全相同的 CV 切分，確保群組隔離一致；閾值僅使用訓練集決定，再套用至測試集。
 
@@ -209,9 +91,9 @@ EDA 另外繪製以下視覺化：
 
 ---
 
-## 8. 最終模型評估
+## 5. 最終模型評估
 
-### 8.1 最終測試集指標
+### 5.1 最終測試集指標
 
 | 目標 | 最終模型 | 分類閾值 | ROC-AUC | PR-AUC | F1 | Accuracy | Precision | Recall |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -220,7 +102,7 @@ EDA 另外繪製以下視覺化：
 
 > F1、Accuracy、Precision、Recall 皆以各目標設定之分類閾值計算（`Adopted` 為預設 0.5，`Long_Stay` 為 OOF F1 最佳化閾值）；ROC-AUC 與 PR-AUC 不受閾值影響。
 
-### 8.2 分類報告
+### 5.2 分類報告
 
 **Adopted（閾值 = 0.5）**
 
@@ -240,7 +122,7 @@ EDA 另外繪製以下視覺化：
 | Accuracy |  |  | 0.7587 | 30,762 |
 | Macro Avg | 0.6691 | 0.7094 | 0.6811 | 30,762 |
 
-### 8.3 混淆矩陣
+### 5.3 混淆矩陣
 
 **Adopted**
 
@@ -256,85 +138,14 @@ EDA 另外繪製以下視覺化：
 | 0 | 19,254（TN） | 4,958（FP） |
 | 1 | 2,466（FN） | 4,084（TP） |
 
-### 8.4 解讀
+### 5.4 解讀
 
 - **`Adopted`**：原始資料正樣本率約 54%、類別接近平衡，採用預設閾值 0.5 下 Precision 0.7111、Recall 0.7710、F1 0.7398，整體表現均衡，無須額外調整閾值。
 - **`Long_Stay`**：最佳閾值 0.5359 下 Recall 0.6235、Precision 0.4517，可找出約 62.4% 的長期滯留動物；名單中約四成五為真正的長期滯留，其餘為偽陽性，適合「優先關懷」而非直接資源排他。
 - 分類閾值可依業務成本調整：若更重視「不漏接」，可再降低閾值提升 Recall；若人力有限、需控制名單長度，則可提高閾值提升 Precision。
 
----
 
-## 9. 特徵重要性分析
-
-使用 `permutation_importance`（scoring=`roc_auc`、`n_repeats=5`、測試集抽樣 10,000 筆）分別計算 9 項特徵對兩個模型的 ROC-AUC 下降量，並繪製水平長條圖。
-
-分析目的：
-
-1. 確認模型是否依賴合理的入所特徵，而非洩漏欄位。
-2. 提供收容所業務端可理解的風險因子排序。
-3. 作為後續特徵精簡與資料蒐集優先順序的依據。
-
-### 9.1 數值結果
-
-以下為測試集抽樣 10,000 筆、`n_repeats=5`、`random_state=42` 的 ROC-AUC 平均下降量（數值越大代表越重要）：
-
-| 排名 | `Adopted` 特徵 | 下降量 | `Long_Stay` 特徵 | 下降量 |
-|---:|---|---:|---|---:|
-| 1 | `age_intake_years` | 0.1266 | `age_intake_years` | 0.1838 |
-| 2 | `intake_type` | 0.0731 | `breed` | 0.0585 |
-| 3 | `sex_upon_intake` | 0.0441 | `animal_type` | 0.0429 |
-| 4 | `breed` | 0.0248 | `sex_upon_intake` | 0.0394 |
-| 5 | `intake_condition` | 0.0232 | `intake_type` | 0.0273 |
-| 6 | `animal_type` | 0.0201 | `intake_condition` | 0.0223 |
-| 7 | `intake_month` | 0.0172 | `intake_month` | 0.0167 |
-| 8 | `intake_weekday` | 0.0125 | `color` | 0.0117 |
-| 9 | `color` | 0.0055 | `intake_weekday` | 0.0107 |
-
-### 9.2 解讀
-
-- `age_intake_years` 是兩個目標最重要的特徵，尤其對 `Long_Stay` 的影響最大（下降 0.1838）。
-- `Adopted` 較依賴 `intake_type` 與 `sex_upon_intake`；`Long_Stay` 則較依賴 `breed` 與 `animal_type`。
-- `intake_weekday`、`intake_month`、`color` 的重要性相對較低，但仍有少量貢獻；若要精簡特徵，應以相同的 GroupKFold 切分進行 ablation 實驗，確認移除後 ROC-AUC / F1 沒有顯著下降再刪除，不建議僅憑熱力圖或單次重要性直接移除。
-
----
-
-## 10. 模型匯出與推論驗證
-
-### 10.1 匯出成果
-
-| 檔案 | 內容 | 大小 |
-|---|---|---|
-| `models/adopted_pipeline.joblib` | `Adopted` 完整前處理 + 模型管線 | 約 49,894.4 KB（約 48.7 MB） |
-| `models/long_stay_pipeline.joblib` | `Long_Stay` 完整前處理 + 模型管線 | 約 47,077.5 KB（約 46.0 MB） |
-| `models/model_metadata.json` | 訓練時間、特徵契約、切分策略、CV 策略、最佳參數、分類閾值、測試指標 | - |
-
-中繼資料記錄：
-
-- `created_at`: `2026-12-17T09:07:26`
-- `split_strategy`: `GroupShuffleSplit(group=animal_id, test_size=0.2)`
-- `cv_strategy`:
-  - `model_selection`: `GroupKFold(n_splits=3, group=animal_id) ROC-AUC`
-  - `hyperparameter_tuning`: `GroupKFold(n_splits=3, group=animal_id)`
-  - `threshold_optimization`: `Adopted: 固定預設 0.5（原始資料無明顯類別不平衡）；Long_Stay: GroupKFold(n_splits=3, group=animal_id) OOF F1 最大且閾值介於 0.4–0.6`
-- `features`: 9 項入所特徵
-- `excluded_features`: `animal_id`、`Days_in_Shelter`
-- `decision_thresholds`: `Adopted = 0.5`、`Long_Stay = 0.5359`
-- `threshold_search_range`: `{"Long_Stay": [0.4, 0.6]}`
-- 兩個目標的最佳模型、`selection_metric`、CV 分數、最佳參數、閾值策略與理由、OOF F1、各閾值測試指標與預設 0.5 對照指標
-
-### 10.2 端到端推論驗證
-
-重新載入 `.joblib` 後，輸入三筆模擬新入所動物，並以匯出的分類閾值產生二元預測：
-
-| animal_type | age_intake_years | intake_condition | 預測領養機率 | 預測是否領養 | 預測滯留機率 | 預測是否長期滯留 |
-|---|---|---:|---|---:|---:|---:|---:|
-| Dog | 0.3 | Normal | 0.6378 | 1 | 0.2216 | 0 |
-| Cat | 10.0 | Sick | 0.1367 | 0 | 0.4713 | 0 |
-| Other | 2.0 | Injured | 0.0001 | 0 | 0.0191 | 0 |
-
-結果符合直覺：年輕健康犬隻領養機率高、滯留風險低；高齡生病貓咪領養機率低，長期滯留機率 0.4713 雖未超過 0.5359 門檻，仍明顯高於其他案例，實務上可列為優先關懷對象。驗證模型匯出後仍能正確完成推論。
-
-### 10.3 Streamlit 應用
+## 6. Streamlit 應用
 
 `app.py` 提供三個功能模組：
 
@@ -350,35 +161,22 @@ EDA 另外繪製以下視覺化：
 
 ---
 
-## 11. 結論
+## 7. 結論
 
-### 11.1 主要成果
-
-1. 完成從資料契約、EDA、群組切分、前處理管線、模型比較、超參數調校、分類閾值設定、評估、匯出到推論驗證的端到端 MLOps 流程。
-2. `Adopted` 模型因原始資料類別接近平衡採用預設閾值 0.5，Test ROC-AUC 0.7726、F1 0.7398、Recall 0.7710，可作為領養潛力篩選與推廣排序的輔助工具。
-3. `Long_Stay` 模型 Test ROC-AUC 0.7938、最佳閾值 F1 0.5239、Recall 0.6235，可協助收容所提前辨識高滯留風險動物。
-4. 模型選擇、調校與 `Long_Stay` 閾值搜尋皆使用同一組 `GroupKFold` 切分，並以訓練集 OOF 機率決定閾值，將 CV 策略與閾值寫入中繼資料，供 Streamlit 推論與批次預測一致使用。
-5. 模型與中繼資料已標準化匯出，可直接被 Streamlit 應用載入，具備雛形部署能力。
-
-### 11.2 限制
+### 7.1 限制
 
 1. **CV 折數有限**：`GroupKFold` 僅使用 3 折，對少數類別與罕見品種的估計變異仍偏大，可增加折數或採用重複群組 CV 降低變異。
 2. **模型檔案較大**：最佳參數為 `max_depth=22`、`n_estimators=200`，使每個 pipeline 約 46–49 MB，模型版控、傳輸與部署成本較高。
 3. **類別不平衡**：`Long_Stay` 正樣本僅約 21.5%，最佳閾值下 Precision 僅約 0.4517，實務上需搭配成本敏感學習或人工複核。
 4. **特徵資訊有限**：僅使用入所當下 9 項特徵，未納入醫療紀錄、行為評估、照片、認養文案、季節性與地區等資訊。
-5. **未含監控與自動化**：目前具備模型匯出與中繼資料，但尚未加入資料漂移監控、模型版本控管、自動重訓與 CI/CD。
-6. **閾值僅以 F1 最大化**：`Long_Stay` 閾值僅以 F1 最大化、未區分偽陽性與偽陰性的實際業務成本；且閾值固定後不會隨資料分佈變化自動調整。
 
-### 11.3 未來改善方向
+
+### 7.2 未來改善方向
 
 1. 增加 `GroupKFold` 折數（例如 5 折）或重複群組 CV，降低 CV 分數變異。
 2. 對 `Long_Stay` 進行機率校準（Platt Scaling / Isotonic Regression），並依偽陽性 / 偽陰性的實際業務成本設計成本敏感閾值。
-3. 使用 SHAP 提供單筆解釋，協助收容所人員理解風險來源。
-4. 引入 MLflow 或類似工具進行實驗追蹤、模型註冊與版本管理。
-5. 建立資料漂移與模型效能監控，定期重訓並比較新舊模型。
-6. 將推論包裝為 API 服務，與收容所既有系統整合。
-7. 擴充特徵來源，例如醫療歷史、行為評分、認養網站曝光與地區領養趨勢。
-8. 評估模型壓縮（降低樹深 / 樹數、量化或更高效壓縮格式），在可接受的效能損失下縮小模型檔案。
+3. 擴充特徵來源，例如醫療歷史、行為評分、認養網站曝光與地區領養趨勢。
+4. 評估模型壓縮（降低樹深 / 樹數、量化或更高效壓縮格式），在可接受的效能損失下縮小模型檔案。
 
 ---
 
