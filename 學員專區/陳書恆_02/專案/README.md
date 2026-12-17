@@ -1,3 +1,7 @@
+# Youtube影片說明位置
+https://youtube.xxxx
+
+
 # 數據觀勢，智勝股海
 
 2026 年 台北職能發展學院　Python 應用實戰班
