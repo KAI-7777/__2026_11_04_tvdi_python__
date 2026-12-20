@@ -6,7 +6,7 @@
 
 - **影片介紹**：<https://youtu.be/2l1-ilftyGU>
 - **線上網頁**：<https://taiwan-coffee-price.streamlit.app/>（若出現休眠畫面，按藍色按鈕喚醒即可）
-- **期末簡報**：[期末簡報.pptx](簡報/期末簡報.pptx)
+- **期末簡報**：[期末簡報.pdf](簡報/期末簡報.pdf)
 - **一頁式報告**：[一頁式報告.pdf](簡報/一頁式報告.pdf)
 - **原始碼**：<https://github.com/Sylvainem/coffee-price-prediction>
 
@@ -193,7 +193,7 @@
 專案/
 ├─ README.md        專案說明（本頁）
 ├─ 圖片/            README 使用的圖片
-├─ 簡報/            期末簡報（PPT）與一頁式報告（PDF）
+├─ 簡報/            期末簡報與一頁式報告（PDF）
 └─ 實作/
    ├─ README.md     操作方式
    ├─ app.py        網頁主程式（要執行的檔案）
